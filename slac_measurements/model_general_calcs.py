@@ -8,6 +8,7 @@ from slac_devices.magnet import Magnet
 
 from slac_devices.screen import Screen
 from slac_devices.wire import Wire
+from slac_model.model_general_calcs import build_quad_rmat, phase_advance
 
 
 def quad_scan_optics(
@@ -93,9 +94,72 @@ def get_energy(device: Device, physics_model="BMAD", use_design=False, pos="mid"
     elif physics_model == "BMAD":
         time.sleep(2)
     model = _get_model_from_device(device, physics_model, use_design=use_design)
-    energy = model.get_twiss(device.name, pos=pos)["p0c"] / 1e9  # GeV
+    energy = model.get_twiss(device.name, pos=pos)["p0c"]  # GeV
+    if physics_model == "BMAD":
+        energy = energy / 1e9  # BMAD service returns energy in eV
 
     return energy
+
+
+def compute_auto_val(
+    Mx, My, twx, twy, n, q_len, kmin, kmax, spread_deg=150, ngrid=2001
+):
+    """
+    Mx, My   : 2x2 matrices quad exit -> screen (x block, y block)
+    twx, twy : (beta0, alpha0) at quad entrance for each plane
+    k        : x-plane focusing strength (1/m^2); y sees -k
+    Returns k (n,), mu_x (n,), mu_y (n,) in radians
+    """
+    Mx, My = np.asarray(Mx), np.asarray(My)
+    S = np.deg2rad(spread_deg)
+    kg = np.linspace(kmin, kmax, ngrid)
+
+    mux = np.unwrap(
+        [phase_advance(Mx @ build_quad_rmat(k, q_len), *twx) for k in kg], period=np.pi
+    )
+    muy = np.unwrap(
+        [phase_advance(My @ build_quad_rmat(-k, q_len), *twy) for k in kg], period=np.pi
+    )
+
+    for name, mu in (("x", mux), ("y", muy)):
+        d = np.diff(mu)
+        if not (np.all(d > 0) or np.all(d < 0)):
+            raise RuntimeError(
+                f"mu_{name}(k) not monotonic on [kmin, kmax]; narrow the range."
+            )
+
+    # shortest k-interval where both planes sweep >= S
+    best = None
+    for i in range(ngrid - 1):
+        dx = np.abs(mux[i:] - mux[i])
+        dy = np.abs(muy[i:] - muy[i])
+        ok = np.nonzero((dx >= S) & (dy >= S))[0]
+        if ok.size:
+            w = kg[i + ok[0]] - kg[i]
+            if best is None or w < best[0]:
+                best = (w, i, i + ok[0])
+    if best is None:
+        i, j = 0, ngrid - 1
+        print(
+            "Warning: bounds don't allow the requested spread in both planes. "
+            f"Using full range: x {np.rad2deg(abs(mux[-1] - mux[0])):.1f} deg, "
+            f"y {np.rad2deg(abs(muy[-1] - muy[0])):.1f} deg"
+        )
+    else:
+        _, i, j = best
+
+    ks, mx, my = kg[i : j + 1], mux[i : j + 1], muy[i : j + 1]
+
+    # combined phase coordinate: each plane normalized by its own sweep
+    sx = np.abs(mx - mx[0]) / abs(mx[-1] - mx[0])
+    sy = np.abs(my - my[0]) / abs(my[-1] - my[0])
+    s = 0.5 * (sx + sy)  # monotonic in k, 0 -> 1
+    k = np.interp(np.linspace(0, 1, n), s, ks)
+
+    # realized phases, mod 180 deg, from the exact model
+    mu_x = np.array([phase_advance(Mx @ build_quad_rmat(kk, q_len), *twx) for kk in k])
+    mu_y = np.array([phase_advance(My @ build_quad_rmat(-kk, q_len), *twy) for kk in k])
+    return k, mu_x, mu_y
 
 
 def refresh_blem_model():

@@ -3,6 +3,7 @@ from scipy.optimize import minimize
 import importlib.util
 from slac_model.model_general_calcs import (
     bmag_func,
+    phase_advance,
     propagate_twiss,
 )
 
@@ -243,7 +244,7 @@ def compute_emit_bmag(
             beta_at_reconstruction, alpha_at_reconstruction, beta_design, alpha_design
         )  # result batchshape x 1
 
-        rv["phase_advances"] = np.arctan(r12 / (beta_design * r11 - alpha_design * r12))
+        rv["phase_advances"] = phase_advance(rmat, beta_design, alpha_design)
     else:
         rv["bmag"] = None
         rv["phase_advances"] = None
