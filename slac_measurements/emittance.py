@@ -111,6 +111,7 @@ def compute_emit_bmag(
 
         amat = torch.from_numpy(amat)
         beamsize_squared = torch.from_numpy(beamsize_squared)
+        beam_sizes_err = torch.from_numpy(beam_sizes_err)
 
         def loss_torch(params):
             params = torch.reshape(params, [*beamsize_squared.shape[:-2], 3])
@@ -256,7 +257,7 @@ def compute_emit_bmag(
         pred_beam_sizes = np.array(np.sqrt(amat @ fit_sig))
         beam_sizes = np.array(np.sqrt(beamsize_squared))
         rv["chi_squared"] = np.sum(
-            ((pred_beam_sizes - beam_sizes) / beam_sizes_err) ** 2, axis=1
+            np.array((pred_beam_sizes - beam_sizes) / beam_sizes_err) ** 2, axis=1
         )
     else:
         rv["chi_squared"] = None
