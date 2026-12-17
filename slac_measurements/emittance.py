@@ -111,7 +111,8 @@ def compute_emit_bmag(
 
         amat = torch.from_numpy(amat)
         beamsize_squared = torch.from_numpy(beamsize_squared)
-        beam_sizes_err = torch.from_numpy(beam_sizes_err)
+        if beam_sizes_err is not None:
+            beam_sizes_err = torch.from_numpy(beam_sizes_err)
 
         def loss_torch(params):
             params = torch.reshape(params, [*beamsize_squared.shape[:-2], 3])

@@ -142,6 +142,7 @@ class QuadScanEmittanceResult(EmittanceMeasurementResult):
 
     bmag: Optional[List[NDArrayAnnotatedType]] = None
     phase_advances: Optional[List[NDArrayAnnotatedType]] = None
+    chi_squared: Optional[List[NDArrayAnnotatedType]] = None
     twiss: List[NDArrayAnnotatedType]
     rms_beamsizes: List[NDArrayAnnotatedType]
     quadrupole_focusing_strengths: List[NDArrayAnnotatedType]
@@ -453,6 +454,7 @@ class QuadScanEmittance(Measurement):
                 "beam_matrix": [],
                 "bmag": [] if twiss_betas_alphas is not None else None,
                 "phase_advances": [] if twiss_betas_alphas is not None else None,
+                "chi_squared": [],
                 "quadrupole_focusing_strengths": [],
                 "quadrupole_pv_values": [],
                 "rms_beamsizes": [],
@@ -493,6 +495,8 @@ class QuadScanEmittance(Measurement):
                 # add results to dict object
                 for name, value in result.items():
                     if name == "bmag" and value is None:
+                        continue
+                    if name == "chi_squared" and value is None:
                         continue
                     else:  # beam matrix and emittance get appended
                         results[name].append(value)
@@ -827,6 +831,7 @@ def compute_emit_bmag_quad_scan_machine_units(
         "beam_matrix": [],
         "bmag": [] if twiss_design is not None else None,
         "phase_advances": [] if twiss_design is not None else None,
+        "chi_squared": [],
         "quadrupole_focusing_strengths": [],
         "quadrupole_pv_values": [],
         "rms_beamsizes": [],
@@ -851,7 +856,7 @@ def compute_emit_bmag_quad_scan_machine_units(
 
         # add results to dict object
         for name, value in result.items():
-            if name in {"bmag", "phase_advances"} and value is None:
+            if name in {"bmag", "phase_advances", "chi_squared"} and value is None:
                 continue
             else:  # beam matrix and emittance get appended
                 results[name].append(value)
